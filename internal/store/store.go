@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
 
 	"github.com/yashafromrussia/actual-go/internal/crdt"
@@ -27,7 +28,7 @@ const (
 	metadataFileName = "metadata.json"
 )
 
-var jsExecQueryRe = regexp.MustCompile("(?s)execQuery\\(\\s*`([^`]*)`\\s*\\)")
+var jsExecQueryRe = regexp.MustCompile("(?s)db\\.(?:execQuery|runQuery)\\(\\s*(?:`([^`]*)`|'([^']*)')")
 
 // Store wraps the local Actual SQLite database and metadata directory.
 type Store struct {
@@ -268,14 +269,7 @@ func (s *Store) RunMigrations(ctx context.Context, files []string, fetch func(ct
 		}
 		sqlScript := string(raw)
 		if strings.HasSuffix(file, ".js") {
-			matches := jsExecQueryRe.FindAllStringSubmatch(sqlScript, -1)
-			var stmts []string
-			for _, m := range matches {
-				if len(m) > 1 {
-					stmts = append(stmts, m[1])
-				}
-			}
-			sqlScript = strings.Join(stmts, ";\n")
+			sqlScript = extractJSMigrationSQL(sqlScript)
 		}
 		if strings.TrimSpace(sqlScript) != "" {
 			if _, err := s.db.ExecContext(ctx, sqlScript); err != nil {
@@ -291,6 +285,35 @@ func (s *Store) RunMigrations(ctx context.Context, files []string, fetch func(ct
 		return s.loadSchema(ctx)
 	}
 	return nil
+}
+
+func extractJSMigrationSQL(jsContent string) string {
+	matches := jsExecQueryRe.FindAllStringSubmatch(jsContent, -1)
+	var stmts []string
+	for _, m := range matches {
+		q := m[1]
+		if q == "" && len(m) > 2 {
+			q = m[2]
+		}
+		trimmed := strings.TrimSpace(q)
+		if trimmed == "" {
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(trimmed), "select") {
+			continue
+		}
+		if strings.Contains(trimmed, "?") {
+			continue
+		}
+		for strings.Contains(trimmed, "${uuidv4()}") {
+			trimmed = strings.Replace(trimmed, "${uuidv4()}", uuid.NewString(), 1)
+		}
+		if !strings.HasSuffix(trimmed, ";") {
+			trimmed += ";"
+		}
+		stmts = append(stmts, trimmed)
+	}
+	return strings.Join(stmts, "\n")
 }
 
 func (s *Store) hasTable(name string) bool {
