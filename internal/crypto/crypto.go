@@ -17,7 +17,8 @@ const (
 	pbkdf2Iterations = 10_000
 	keyLength        = 32 // AES-256
 	ivLength         = 12 // Standard GCM nonce size
-	AlgorithmAESGCM  = "aes-256-gcm"
+	// AlgorithmAESGCM is the cipher identifier stored in Actual's encryptMeta.
+	AlgorithmAESGCM = "aes-256-gcm"
 )
 
 // ErrDecryptionFailed is returned when AES-GCM decryption or authentication fails.

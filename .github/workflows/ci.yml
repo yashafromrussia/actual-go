@@ -6,7 +6,31 @@ on:
   pull_request:
     branches: [main]
 
+env:
+  ACTUAL_VERSION: "26.12.0"
+
 jobs:
+  lint:
+    name: Lint & Mod Tidy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check go.mod / go.sum tidiness
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+
   unit:
     name: Unit Tests & Build
     runs-on: ubuntu-latest
@@ -21,13 +45,43 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      - name: Unit Tests
-        run: go test -race -v ./...
+      - name: Unit Tests with Race Detector & Coverage
+        run: |
+          go test -race -coverprofile=coverage.out -covermode=atomic -v ./...
+          go tool cover -func=coverage.out
 
       - name: Build (CGO_ENABLED=0)
         env:
           CGO_ENABLED: "0"
         run: go build ./...
+
+  contract:
+    name: Protobuf Contract Tests (actualbudget/actual)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install protoc
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+
+      - name: Fetch upstream sync.proto and compile descriptor set
+        run: |
+          mkdir -p /tmp/upstream-proto
+          curl -fsSL "https://raw.githubusercontent.com/actualbudget/actual/v${ACTUAL_VERSION}/packages/crdt/src/proto/sync.proto" \
+            -o /tmp/upstream-proto/sync.proto
+          protoc --proto_path=/tmp/upstream-proto \
+            --descriptor_set_out=/tmp/upstream-sync.pb \
+            /tmp/upstream-proto/sync.proto
+
+      - name: Run Bidirectional Protobuf Contract Tests
+        env:
+          SYNC_PROTO_DESCRIPTOR: /tmp/upstream-sync.pb
+        run: go test -tags=contract -race -v ./internal/crdt/...
 
   integration:
     name: Integration Tests (actual-server)

@@ -11,6 +11,12 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
@@ -22,12 +28,12 @@ func main() {
 	defer client.Close()
 
 	if err := client.Open(ctx, os.Getenv("ACTUAL_SYNC_ID")); err != nil {
-		log.Fatalf("open budget: %v", err)
+		return fmt.Errorf("open budget: %w", err)
 	}
 
 	accounts, err := client.Accounts(ctx)
 	if err != nil {
-		log.Fatalf("list accounts: %v", err)
+		return fmt.Errorf("list accounts: %w", err)
 	}
 	for _, a := range accounts {
 		fmt.Printf("Account: %s (%s)\n", a.Name, a.ID)
@@ -44,12 +50,13 @@ func main() {
 		},
 	}, actual.DefaultImportOptions())
 	if err != nil {
-		log.Fatalf("import transactions: %v", err)
+		return fmt.Errorf("import transactions: %w", err)
 	}
 	fmt.Printf("Import result: %s\n", res.String())
 
 	if err := client.Commit(ctx); err != nil {
-		log.Fatalf("commit: %v", err)
+		return fmt.Errorf("commit: %w", err)
 	}
 	fmt.Println("Synced to Actual server successfully.")
+	return nil
 }

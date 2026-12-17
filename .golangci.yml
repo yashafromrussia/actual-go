@@ -1,0 +1,55 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - gocritic
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - revive
+    - staticcheck
+    - unused
+  settings:
+    errcheck:
+      exclude-functions:
+        - (*database/sql.Tx).Rollback
+        - (*database/sql.Rows).Close
+        - (*database/sql.DB).Close
+        - (io.Closer).Close
+        - (*github.com/yashafromrussia/actual-go.Client).Close
+    gosec:
+      excludes:
+        - G201 # SQL query formatting uses validated PRAGMA table_info identifiers
+        - G202 # SQL query construction uses validated identifiers
+        - G304 # Reading user-specified dataDir/metadata.json paths is intentional
+    revive:
+      rules:
+        - name: exported
+          disabled: false
+        - name: var-naming
+          disabled: false
+        - name: error-return
+          disabled: false
+        - name: context-as-argument
+          disabled: false
+        - name: error-strings
+          disabled: false
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - errcheck
+          - gosec
+          - gocritic
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/yashafromrussia/actual-go

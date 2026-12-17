@@ -1,10 +1,9 @@
 syntax = "proto3";
 
-package actual.sync;
-
 // Reference schema from Actual Budget (packages/crdt/src/proto/sync.proto).
 // The Go wire codec in internal/crdt/proto.go implements this schema directly
-// using google.golang.org/protobuf/encoding/protowire.
+// using google.golang.org/protobuf/encoding/protowire and is verified against
+// upstream Actual's sync.proto via contract tests in CI.
 
 message EncryptedData {
   bytes iv = 1;
@@ -26,6 +25,7 @@ message MessageEnvelope {
 }
 
 message SyncRequest {
+  reserved 4;
   repeated MessageEnvelope messages = 1;
   string fileId = 2;
   string groupId = 3;

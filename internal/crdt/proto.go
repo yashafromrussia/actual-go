@@ -187,28 +187,28 @@ func UnmarshalMessage(b []byte) (*Message, error) {
 		case 1:
 			v, m := protowire.ConsumeString(b)
 			if m < 0 {
-				return nil, fmt.Errorf("Message.dataset: %w", protowire.ParseError(m))
+				return nil, fmt.Errorf("parse Message.dataset: %w", protowire.ParseError(m))
 			}
 			out.Dataset = v
 			b = b[m:]
 		case 2:
 			v, m := protowire.ConsumeString(b)
 			if m < 0 {
-				return nil, fmt.Errorf("Message.row: %w", protowire.ParseError(m))
+				return nil, fmt.Errorf("parse Message.row: %w", protowire.ParseError(m))
 			}
 			out.Row = v
 			b = b[m:]
 		case 3:
 			v, m := protowire.ConsumeString(b)
 			if m < 0 {
-				return nil, fmt.Errorf("Message.column: %w", protowire.ParseError(m))
+				return nil, fmt.Errorf("parse Message.column: %w", protowire.ParseError(m))
 			}
 			out.Column = v
 			b = b[m:]
 		case 4:
 			v, m := protowire.ConsumeString(b)
 			if m < 0 {
-				return nil, fmt.Errorf("Message.value: %w", protowire.ParseError(m))
+				return nil, fmt.Errorf("parse Message.value: %w", protowire.ParseError(m))
 			}
 			out.Value = v
 			b = b[m:]

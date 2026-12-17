@@ -621,10 +621,10 @@ type rowScanner interface {
 
 func scanTransaction(s rowScanner) (*Transaction, error) {
 	var (
-		t                                                        Transaction
-		dateInt                                                  int64
-		cleared, reconciled, pending                             int
-		isParent, isChild, startingBalanceFlag, tombstone        int
+		t                                                 Transaction
+		dateInt                                           int64
+		cleared, reconciled, pending                      int
+		isParent, isChild, startingBalanceFlag, tombstone int
 	)
 	if err := s.Scan(
 		&t.ID, &t.AccountID, &dateInt, &t.Amount,

@@ -53,7 +53,7 @@ func ExtractZip(zipBytes []byte, dir string) error {
 
 	cleanDir := filepath.Clean(dir) + string(os.PathSeparator)
 	for _, f := range zr.File {
-		dest := filepath.Join(dir, f.Name)
+		dest := filepath.Join(dir, f.Name) //nolint:gosec // validated against cleanDir prefix below
 		if !strings.HasPrefix(filepath.Clean(dest), cleanDir) {
 			return fmt.Errorf("zip entry %q escapes target directory", f.Name)
 		}
@@ -71,7 +71,7 @@ func ExtractZip(zipBytes []byte, dir string) error {
 			return err
 		}
 		data, err := io.ReadAll(rc)
-		rc.Close()
+		_ = rc.Close()
 		if err != nil {
 			return err
 		}
@@ -100,12 +100,12 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 		schemas: make(map[string]map[string]bool),
 	}
 	if err := s.loadSchema(ctx); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, err
 	}
 	clock, err := s.LoadOrInitClock(ctx)
 	if err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, err
 	}
 	s.clock = clock
@@ -201,12 +201,12 @@ func (s *Store) loadSchema(ctx context.Context) error {
 	for rows.Next() {
 		var name string
 		if err := rows.Scan(&name); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		tables = append(tables, name)
 	}
-	rows.Close()
+	_ = rows.Close()
 
 	schemas := make(map[string]map[string]bool, len(tables))
 	for _, tbl := range tables {
@@ -225,12 +225,12 @@ func (s *Store) loadSchema(ctx context.Context) error {
 				pk      int
 			)
 			if err := colRows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
-				colRows.Close()
+				_ = colRows.Close()
 				return err
 			}
 			cols[name] = true
 		}
-		colRows.Close()
+		_ = colRows.Close()
 		schemas[tbl] = cols
 	}
 	s.mu.Lock()

@@ -16,6 +16,7 @@ import (
 // ConditionOp represents an Actual Budget rule condition operator.
 type ConditionOp string
 
+// Supported Actual Budget rule condition operators.
 const (
 	OpIs             ConditionOp = "is"
 	OpIsNot          ConditionOp = "isNot"
@@ -38,6 +39,7 @@ const (
 // ActionOp represents an Actual Budget rule action operator.
 type ActionOp string
 
+// Supported Actual Budget rule action operators.
 const (
 	ActionSet               ActionOp = "set"
 	ActionSetSplitAmount    ActionOp = "set-split-amount"
@@ -148,19 +150,21 @@ func (c *Client) Rules(ctx context.Context, strict bool) (*RuleSet, error) {
 
 		// Normalize aliases
 		op = strings.ToLower(op)
-		if op == "all" || op == "" {
+		switch op {
+		case "all", "":
 			op = "and"
-		} else if op == "any" {
+		case "any":
 			op = "or"
 		}
 		for i := range conds {
 			conds[i].Field = normalizeField(conds[i].Field)
-			if conds[i].Field == "amount_inflow" {
+			switch conds[i].Field {
+			case "amount_inflow":
 				conds[i].Field = "amount"
 				if conds[i].Options == nil {
 					conds[i].Options = map[string]any{"inflow": true}
 				}
-			} else if conds[i].Field == "amount_outflow" {
+			case "amount_outflow":
 				conds[i].Field = "amount"
 				if conds[i].Options == nil {
 					conds[i].Options = map[string]any{"outflow": true}
