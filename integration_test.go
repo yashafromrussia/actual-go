@@ -111,20 +111,22 @@ func TestIntegrationRealActualServerE2EEAndRules(t *testing.T) {
 	defConds := `[{"field":"description","op":"is","value":"` + payeeID + `","type":"id"},{"field":"amount","op":"lte","value":2000,"type":"number","options":{"outflow":true}}]`
 	defActs := `[{"field":"category","op":"set","value":"` + categoryID + `","type":"id"},{"op":"append-notes","value":" #coffee","type":"string"}]`
 
-	_, err = st.DB().ExecContext(ctx, `
-		INSERT INTO accounts (id, name, offbudget, closed, tombstone) VALUES (?, 'Up Everyday', 0, 0, 0);
-		INSERT INTO category_groups (id, name, is_income, hidden, tombstone) VALUES (?, 'Food', 0, 0, 0);
-		INSERT INTO categories (id, name, cat_group, is_income, hidden, tombstone) VALUES (?, 'Coffee', ?, 0, 0, 0);
-		INSERT INTO payees (id, name, tombstone) VALUES (?, 'Local Cafe', 0);
-		INSERT INTO payee_mapping (id, targetId) VALUES (?, ?);
-		INSERT INTO rules (id, stage, conditions_op, conditions, actions, tombstone) VALUES
-			(?, 'pre', 'and', ?, ?, 0),
-			(?, NULL, 'and', ?, ?, 0);
-	`, accountID, catGroupID, categoryID, catGroupID, payeeID, payeeID, payeeID,
-		uuid.NewString(), preConds, preActs,
-		uuid.NewString(), defConds, defActs)
-	if err != nil {
-		t.Fatalf("seed budget tables: %v", err)
+	seedStmts := []struct {
+		query string
+		args  []any
+	}{
+		{`INSERT INTO accounts (id, name, offbudget, closed, tombstone) VALUES (?, 'Up Everyday', 0, 0, 0)`, []any{accountID}},
+		{`INSERT INTO category_groups (id, name, is_income, hidden, tombstone) VALUES (?, 'Food', 0, 0, 0)`, []any{catGroupID}},
+		{`INSERT INTO categories (id, name, cat_group, is_income, hidden, tombstone) VALUES (?, 'Coffee', ?, 0, 0, 0)`, []any{categoryID, catGroupID}},
+		{`INSERT INTO payees (id, name, tombstone) VALUES (?, 'Local Cafe', 0)`, []any{payeeID}},
+		{`INSERT INTO payee_mapping (id, targetId) VALUES (?, ?)`, []any{payeeID, payeeID}},
+		{`INSERT INTO rules (id, stage, conditions_op, conditions, actions, tombstone) VALUES (?, 'pre', 'and', ?, ?, 0)`, []any{uuid.NewString(), preConds, preActs}},
+		{`INSERT INTO rules (id, stage, conditions_op, conditions, actions, tombstone) VALUES (?, NULL, 'and', ?, ?, 0)`, []any{uuid.NewString(), defConds, defActs}},
+	}
+	for _, stmt := range seedStmts {
+		if _, err := st.DB().ExecContext(ctx, stmt.query, stmt.args...); err != nil {
+			t.Fatalf("seed statement %q: %v", stmt.query, err)
+		}
 	}
 	if err := st.Close(); err != nil {
 		t.Fatalf("close seed store: %v", err)
@@ -204,6 +206,9 @@ func TestIntegrationRealActualServerE2EEAndRules(t *testing.T) {
 	}
 	if len(res1.Added) != 1 {
 		t.Fatalf("expected 1 added transaction, got %s", res1.String())
+	}
+	if res1.Added[0].PayeeID != payeeID || res1.Added[0].CategoryID != categoryID || res1.Added[0].Notes != "Flat white #coffee" {
+		t.Fatalf("Client 1 rules did not apply as expected: %+v", res1.Added[0])
 	}
 	if err := c1.Commit(ctx); err != nil {
 		t.Fatalf("Client 1 Commit: %v", err)
