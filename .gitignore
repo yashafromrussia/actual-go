@@ -1,0 +1,25 @@
+# Binaries and test artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.txt
+
+# Local budget cache directories
+.actual-data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# Environment files
+.env
+.env.local
+
+# OS / Editor
+.DS_Store
+.idea/
+.vscode/
