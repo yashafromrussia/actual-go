@@ -82,3 +82,17 @@ type UserGetKeyResponse struct {
 	StatusResponse
 	Data UserKeyInfo `json:"data"`
 }
+
+// NeedsBootstrapResponse is returned by GET /account/needs-bootstrap.
+type NeedsBootstrapResponse struct {
+	StatusResponse
+	Data struct {
+		Bootstrapped bool `json:"bootstrapped"`
+	} `json:"data"`
+}
+
+// UploadUserFileResponse is returned by POST /sync/upload-user-file.
+type UploadUserFileResponse struct {
+	StatusResponse
+	GroupID string `json:"groupId"`
+}

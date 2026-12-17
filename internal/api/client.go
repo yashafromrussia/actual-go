@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/yashafromrussia/actual-go/internal/crdt"
+	"github.com/yashafromrussia/actual-go/internal/crypto"
 )
 
 const defaultTimeout = 60 * time.Second
@@ -290,4 +291,82 @@ func (c *Client) Sync(ctx context.Context, req *crdt.SyncRequest) (*crdt.SyncRes
 		return nil, &HTTPError{StatusCode: status, Endpoint: "sync/sync", Body: strings.TrimSpace(string(data))}
 	}
 	return crdt.UnmarshalSyncResponse(data)
+}
+
+// NeedsBootstrap checks whether the Actual server still requires initial password setup.
+func (c *Client) NeedsBootstrap(ctx context.Context) (bool, error) {
+	var resp NeedsBootstrapResponse
+	if err := c.doJSON(ctx, http.MethodGet, "account/needs-bootstrap", nil, nil, &resp); err != nil {
+		return false, err
+	}
+	return !resp.Data.Bootstrapped, nil
+}
+
+// Bootstrap initializes a fresh Actual server with a password and stores the returned token.
+func (c *Client) Bootstrap(ctx context.Context, password string) (string, error) {
+	var resp LoginResponse
+	if err := c.doJSON(ctx, http.MethodPost, "account/bootstrap", map[string]string{"password": password}, nil, &resp); err != nil {
+		return "", err
+	}
+	if resp.Data.Token == "" {
+		return "", fmt.Errorf("%w: empty token returned on bootstrap", ErrUnauthorized)
+	}
+	c.token = resp.Data.Token
+	return c.token, nil
+}
+
+// UploadUserFile uploads a budget zip (plaintext or AES-GCM encrypted) to the Actual server.
+func (c *Client) UploadUserFile(ctx context.Context, fileID, fileName string, data []byte, encMeta *crypto.EncryptMeta) (string, error) {
+	headers := map[string]string{
+		"X-ACTUAL-FORMAT":  "2",
+		"X-ACTUAL-FILE-ID": fileID,
+		"X-ACTUAL-NAME":    fileName,
+		"Content-Type":     "application/encrypted-file",
+	}
+	if encMeta != nil {
+		metaJSON, err := json.Marshal(encMeta)
+		if err != nil {
+			return "", fmt.Errorf("marshal encrypt meta: %w", err)
+		}
+		headers["X-ACTUAL-ENCRYPT-META"] = string(metaJSON)
+	}
+	raw, status, err := c.doRaw(ctx, http.MethodPost, "sync/upload-user-file", bytes.NewReader(data), headers)
+	if err != nil {
+		return "", err
+	}
+	if status < 200 || status >= 300 {
+		return "", &HTTPError{StatusCode: status, Endpoint: "sync/upload-user-file", Body: strings.TrimSpace(string(raw))}
+	}
+	var resp UploadUserFileResponse
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return "", fmt.Errorf("decode upload response: %w", err)
+	}
+	return resp.GroupID, nil
+}
+
+// UserCreateKey registers a new E2EE key salt and test payload for a file.
+func (c *Client) UserCreateKey(ctx context.Context, fileID, keyID, keySalt string, testPayload *crypto.EncryptedPayload) error {
+	testJSON, err := json.Marshal(testPayload)
+	if err != nil {
+		return fmt.Errorf("marshal test payload: %w", err)
+	}
+	payload := map[string]string{
+		"fileId":      fileID,
+		"keyId":       keyID,
+		"keySalt":     keySalt,
+		"testContent": string(testJSON),
+		"token":       c.token,
+	}
+	var resp StatusResponse
+	return c.doJSON(ctx, http.MethodPost, "sync/user-create-key", payload, nil, &resp)
+}
+
+// ResetUserFile resets a file's sync state on the server before re-uploading (e.g. when enabling E2EE).
+func (c *Client) ResetUserFile(ctx context.Context, fileID string) error {
+	payload := map[string]string{
+		"fileId": fileID,
+		"token":  c.token,
+	}
+	var resp StatusResponse
+	return c.doJSON(ctx, http.MethodPost, "sync/reset-user-file", payload, nil, &resp)
 }
