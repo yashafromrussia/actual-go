@@ -75,6 +75,24 @@ func main() {
 
 By default, `Open` downloads the budget into a temporary directory that is cleaned up on `Close`. For faster repeated runs (e.g., in a CronJob with a mounted volume), pass `actual.WithDataDir("/path/to/cache")`. `actual-go` will reuse the local `db.sqlite` and perform an incremental `Sync` as long as the server's `groupId` hasn't been reset.
 
+## Feature Parity & Known Gaps
+
+`actual-go` is focused first on **reliable headless transaction importing, querying, E2E encryption, and rules execution**. Compared to the official Node.js `@actual-app/api` and Python `actualpy` clients, the following areas are not yet implemented:
+
+| Area | Supported in `actual-go` | Current Gaps |
+| --- | --- | --- |
+| **Auth** | Password, HTTP header fallback, session token | OpenID Connect (OIDC) login, multi-user admin APIs, server password reset |
+| **Budget Lifecycle** | `ListBudgets`, `Open`, `Sync`, `Commit`, `Close` | Creating, renaming, deleting, exporting, or enabling E2EE on budgets via `Client` (create/configure budgets in the Actual UI first) |
+| **Transactions** | `Transactions` (filtered), `ImportTransactions` (`imported_id` dedupe, 7-day fuzzy match, pending→cleared updates, transfer payees) | Standalone `AddTransactions`, `UpdateTransaction`, `DeleteTransaction`, manual split creation helpers |
+| **Accounts, Categories & Payees** | Read `Accounts`, `Account`, `Categories`, `CategoryGroups`, `Payees`, `Payee`; `GetOrCreatePayee` | Creating/updating/closing/deleting accounts, categories, category groups, payees, tags, or notes; `AccountBalance` helper |
+| **Budgeting (Envelopes)** | — | Reading/setting monthly budget allocations, carryovers, and month summaries (`zero_budgets` / `reflect_budgets`) |
+| **Rules Engine** | `Rules`, `RunRules` (`pre` → default → `post` stages, standard condition ops, `set`, `append-notes`, `prepend-notes`, `link-schedule`, `delete-transaction`, `set-split-amount`) | Recurring schedule objects in `date` conditions (skipped gracefully), Handlebars template actions, automatic payee category learning |
+| **Schedules** | — | Reading, creating, updating, or evaluating recurring schedules |
+| **Built-in Bank Sync & ActualQL** | — | Actual Server's built-in GoCardless/SimpleFIN endpoints (`runBankSync`) and ActualQL (`runQuery`) |
+| **Sync Protocol** | HULC timestamp-based incremental `/sync/sync` with encrypted protobuf envelopes | Local MurmurHash3 Merkle trie divergence detection (sufficient for CronJobs and single-writer automation, not a full offline multi-device sync engine) |
+
+Contributions to close any of these gaps are welcome!
+
 ## License
 
 [MIT](LICENSE)
