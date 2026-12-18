@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/yashafromrussia/actual-go/compare/v0.1.0...v0.1.1) (2026-12-18)
+
+
+### Features
+
+* add CreateAccount with companion transfer payee and payee_mapping ([5f11f40](https://github.com/yashafromrussia/actual-go/commit/5f11f40dffadd268b6c557e06bcdfc5e2e38a707))
+
 ## 0.1.0 (2026-12-17)
 
 
