@@ -399,6 +399,48 @@ func (c *Client) Account(ctx context.Context, idOrName string) (*Account, error)
 	return &a, nil
 }
 
+// CreateAccount creates a new account in the open budget along with its companion
+// transfer payee and payee_mapping rows. Call Commit(ctx) to push to the server.
+func (c *Client) CreateAccount(ctx context.Context, name string, offBudget bool) (*Account, error) {
+	if c.store == nil {
+		return nil, ErrNotOpen
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, errors.New("account name must not be empty")
+	}
+
+	acctID := uuid.NewString()
+	if err := c.store.RecordMutation(ctx, "accounts", acctID, map[string]any{
+		"name":      name,
+		"offbudget": boolToInt(offBudget),
+		"closed":    int64(0),
+		"tombstone": int64(0),
+	}, true); err != nil {
+		return nil, err
+	}
+
+	// Create companion transfer payee and payee_mapping, matching Actual's schema.
+	transferPayeeID := uuid.NewString()
+	if err := c.store.RecordMutation(ctx, "payees", transferPayeeID, map[string]any{
+		"transfer_acct": acctID,
+		"tombstone":     int64(0),
+	}, true); err != nil {
+		return nil, err
+	}
+	if err := c.store.RecordMutation(ctx, "payee_mapping", transferPayeeID, map[string]any{
+		"targetId": transferPayeeID,
+	}, true); err != nil {
+		return nil, err
+	}
+
+	return &Account{
+		ID:        acctID,
+		Name:      name,
+		OffBudget: offBudget,
+	}, nil
+}
+
 // CategoryGroups returns all non-deleted category groups in the open budget.
 func (c *Client) CategoryGroups(ctx context.Context) ([]CategoryGroup, error) {
 	if c.store == nil {

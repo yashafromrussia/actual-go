@@ -299,6 +299,16 @@ func TestEndToEndEncryptedSyncRulesAndCommit(t *testing.T) {
 		t.Fatalf("got account ID %q, want %q", acct.ID, testAccountID)
 	}
 
+	// Verify CreateAccount creates an account + transfer payee cleanly.
+	createdAcct, err := client.CreateAccount(ctx, "First Aid", false)
+	if err != nil {
+		t.Fatalf("CreateAccount failed: %v", err)
+	}
+	foundAcct, err := client.Account(ctx, "First Aid")
+	if err != nil || foundAcct.ID != createdAcct.ID {
+		t.Fatalf("expected created account to be queryable: %v (%+v)", err, foundAcct)
+	}
+
 	// Import a transaction that should trigger both pre-stage and default-stage rules.
 	res, err := client.ImportTransactions(ctx, "Everyday Spending", []actual.TransactionInput{
 		{

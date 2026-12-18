@@ -191,6 +191,10 @@ func TestIntegrationRealActualServerE2EEAndRules(t *testing.T) {
 	if err := c1.Open(ctx, groupID); err != nil {
 		t.Fatalf("Client 1 Open: %v", err)
 	}
+	createdAcct, err := c1.CreateAccount(ctx, "Up Buffer", false)
+	if err != nil {
+		t.Fatalf("Client 1 CreateAccount: %v", err)
+	}
 	res1, err := c1.ImportTransactions(ctx, "Up Everyday", []actual.TransactionInput{
 		{
 			Date:          "2026-12-18",
@@ -224,6 +228,10 @@ func TestIntegrationRealActualServerE2EEAndRules(t *testing.T) {
 
 	if err := c2.Open(ctx, groupID); err != nil {
 		t.Fatalf("Client 2 Open: %v", err)
+	}
+	syncedAcct, err := c2.Account(ctx, "Up Buffer")
+	if err != nil || syncedAcct.ID != createdAcct.ID {
+		t.Fatalf("Client 2 missing created account 'Up Buffer': %v (%+v)", err, syncedAcct)
 	}
 	txns, err := c2.Transactions(ctx, &actual.TransactionFilter{AccountID: "Up Everyday"})
 	if err != nil {
